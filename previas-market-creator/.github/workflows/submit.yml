@@ -1,0 +1,59 @@
+name: Submit Markets
+
+on:
+  schedule:
+    # Every 30 minutes from 9:00 AM to 6:00 PM BRT (12:00–21:00 UTC)
+    - cron: '0,30 12-21 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (log but do not submit)'
+        required: false
+        default: 'false'
+        type: boolean
+
+permissions:
+  issues: write   # for notify.py to create GitHub Issues on failure
+  contents: read
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -e .
+
+      - name: Install Playwright browsers
+        run: playwright install chromium --with-deps
+
+      - name: Submit next pending market
+        env:
+          PREVIAS_EMAIL: ${{ secrets.PREVIAS_EMAIL }}
+          PREVIAS_PASSWORD: ${{ secrets.PREVIAS_PASSWORD }}
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+          HEADLESS: 'true'
+          LOG_LEVEL: INFO
+        run: python -m src.main_submit
+
+      - name: Upload screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ github.run_id }}
+          path: screenshots/
+          retention-days: 7
+          if-no-files-found: ignore
