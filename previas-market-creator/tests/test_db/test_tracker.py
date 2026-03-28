@@ -70,7 +70,7 @@ class TestNormalizePergunta:
         assert result == "eleicao"
 
     def test_whitespace_normalization(self):
-        assert normalize_pergunta("  a  b  ") == "a  b"
+        assert normalize_pergunta("  a  b  ") == "a b"
 
 
 class TestIsDuplicate:
